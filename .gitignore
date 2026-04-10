@@ -43,3 +43,15 @@ tmp/
 output/
 extracted/
 migrated/
+recovered/
+deploy/
+
+# Secrets / credentials (safety net)
+*.key
+*.pem
+*.crt
+*.pfx
+.env
+.env.*
+secrets/
+credentials/
