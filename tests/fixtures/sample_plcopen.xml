@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0201">
+  <fileHeader companyName="TestCompany" productName="SampleProject" productVersion="1.0" creationDateTime="2026-01-01T00:00:00Z"/>
+  <contentHeader name="SampleProject" modificationDateTime="2026-01-01T00:00:00Z"/>
+  <types>
+    <dataTypes>
+      <dataType name="MotorData">
+        <baseType>
+          <struct>
+            <variable name="Speed">
+              <type><REAL/></type>
+              <initialValue><simpleValue value="0.0"/></initialValue>
+            </variable>
+            <variable name="Running">
+              <type><BOOL/></type>
+              <initialValue><simpleValue value="FALSE"/></initialValue>
+            </variable>
+            <variable name="ErrorCode">
+              <type><DWORD/></type>
+              <initialValue><simpleValue value="0"/></initialValue>
+            </variable>
+          </struct>
+        </baseType>
+      </dataType>
+    </dataTypes>
+    <pous>
+      <pou name="PLC_PRG" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="Motor1" address="%QW0">
+              <type><derived name="MotorData"/></type>
+            </variable>
+            <variable name="StartButton">
+              <type><BOOL/></type>
+              <initialValue><simpleValue value="FALSE"/></initialValue>
+            </variable>
+            <variable name="StopButton">
+              <type><BOOL/></type>
+            </variable>
+            <variable name="TargetSpeed">
+              <type><REAL/></type>
+              <initialValue><simpleValue value="1500.0"/></initialValue>
+            </variable>
+            <variable name="Timer1">
+              <type><derived name="TON"/></type>
+            </variable>
+            <variable name="StatusMessage">
+              <type><string length="80"/></type>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml>
+Timer1(IN := StartButton, PT := T#2s);
+
+IF Timer1.Q AND NOT StopButton THEN
+    Motor1.Running := TRUE;
+    Motor1.Speed := TargetSpeed;
+    StatusMessage := 'Motor running';
+ELSIF StopButton THEN
+    Motor1.Running := FALSE;
+    Motor1.Speed := 0.0;
+    StatusMessage := 'Motor stopped';
+END_IF
+            </xhtml>
+          </ST>
+        </body>
+      </pou>
+      <pou name="MotorController" pouType="functionBlock">
+        <interface>
+          <inputVars>
+            <variable name="Enable">
+              <type><BOOL/></type>
+            </variable>
+            <variable name="SetSpeed">
+              <type><REAL/></type>
+            </variable>
+          </inputVars>
+          <outputVars>
+            <variable name="ActualSpeed">
+              <type><REAL/></type>
+            </variable>
+            <variable name="IsRunning">
+              <type><BOOL/></type>
+            </variable>
+            <variable name="Error">
+              <type><BOOL/></type>
+            </variable>
+          </outputVars>
+          <localVars>
+            <variable name="RampRate">
+              <type><REAL/></type>
+              <initialValue><simpleValue value="100.0"/></initialValue>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml>
+IF Enable THEN
+    IF ActualSpeed &lt; SetSpeed THEN
+        ActualSpeed := ActualSpeed + RampRate;
+        IF ActualSpeed > SetSpeed THEN
+            ActualSpeed := SetSpeed;
+        END_IF
+    ELSIF ActualSpeed > SetSpeed THEN
+        ActualSpeed := ActualSpeed - RampRate;
+        IF ActualSpeed &lt; SetSpeed THEN
+            ActualSpeed := SetSpeed;
+        END_IF
+    END_IF
+    IsRunning := ActualSpeed > 0.0;
+    Error := FALSE;
+ELSE
+    ActualSpeed := 0.0;
+    IsRunning := FALSE;
+END_IF
+            </xhtml>
+          </ST>
+        </body>
+      </pou>
+      <pou name="CalculateAverage" pouType="function">
+        <interface>
+          <returnType><REAL/></returnType>
+          <inputVars>
+            <variable name="Value1">
+              <type><REAL/></type>
+            </variable>
+            <variable name="Value2">
+              <type><REAL/></type>
+            </variable>
+            <variable name="Value3">
+              <type><REAL/></type>
+            </variable>
+          </inputVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml>
+CalculateAverage := (Value1 + Value2 + Value3) / 3.0;
+            </xhtml>
+          </ST>
+        </body>
+      </pou>
+    </pous>
+  </types>
+  <instances>
+    <configurations>
+      <configuration name="DefaultConfig">
+        <resource name="DefaultResource">
+          <task name="MainTask" priority="1" interval="T#20ms">
+            <pouInstance name="PLC_PRG" typeName="PLC_PRG"/>
+          </task>
+        </resource>
+      </configuration>
+    </configurations>
+  </instances>
+</project>

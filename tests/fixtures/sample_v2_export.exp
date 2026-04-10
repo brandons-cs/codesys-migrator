@@ -1,0 +1,112 @@
+(* Library: Standard.lib *)
+(* Library: Util.lib *)
+(* Library: SysLibTime.lib *)
+(* Library: MissingVendor.lib *)
+
+TYPE MotorState :
+(
+    IDLE,
+    STARTING,
+    RUNNING,
+    STOPPING,
+    ERROR
+);
+END_TYPE
+
+TYPE SensorData :
+STRUCT
+    Temperature : REAL;
+    Pressure : REAL;
+    Flow : REAL;
+    Timestamp : DWORD;
+END_STRUCT;
+END_TYPE
+
+FUNCTION_BLOCK MotorDriver
+VAR_INPUT
+    Enable : BOOL;
+    SpeedRef : REAL;
+    Direction : BOOL;
+END_VAR
+VAR_OUTPUT
+    ActualSpeed : REAL;
+    Running : BOOL;
+    Fault : BOOL;
+    FaultCode : WORD;
+END_VAR
+VAR
+    State : MotorState := IDLE;
+    RampTimer : TON;
+    AccelRate : REAL := 50.0;
+    InternalSpeed : REAL;
+    VendorFB1 : VendorSpecificBlock;
+END_VAR
+
+CASE State OF
+    IDLE:
+        IF Enable THEN
+            State := STARTING;
+            RampTimer(IN := TRUE, PT := T#3s);
+        END_IF
+        ActualSpeed := 0.0;
+        Running := FALSE;
+
+    STARTING:
+        RampTimer(IN := TRUE, PT := T#3s);
+        IF RampTimer.Q THEN
+            State := RUNNING;
+            RampTimer(IN := FALSE, PT := T#3s);
+        END_IF
+        InternalSpeed := InternalSpeed + AccelRate;
+        IF InternalSpeed > SpeedRef THEN
+            InternalSpeed := SpeedRef;
+        END_IF
+        ActualSpeed := InternalSpeed;
+        Running := TRUE;
+
+    RUNNING:
+        ActualSpeed := SpeedRef;
+        Running := TRUE;
+        IF NOT Enable THEN
+            State := STOPPING;
+        END_IF
+
+    STOPPING:
+        InternalSpeed := InternalSpeed - AccelRate;
+        IF InternalSpeed <= 0.0 THEN
+            InternalSpeed := 0.0;
+            State := IDLE;
+        END_IF
+        ActualSpeed := InternalSpeed;
+
+    ERROR:
+        ActualSpeed := 0.0;
+        Running := FALSE;
+        Fault := TRUE;
+END_CASE
+
+END_FUNCTION_BLOCK
+
+PROGRAM PLC_PRG
+VAR
+    Motor1 : MotorDriver;
+    StartCmd : BOOL;
+    StopCmd : BOOL;
+    SpeedSetpoint : REAL := 1500.0;
+    Sensor1 : SensorData;
+    StatusStr : STRING;
+    Counter : INT;
+    OldFunc : DWORD;
+END_VAR
+
+Motor1(Enable := StartCmd AND NOT StopCmd, SpeedRef := SpeedSetpoint);
+
+IF Motor1.Running THEN
+    Counter := Counter + 1;
+    StatusStr := 'Motor Running';
+    OldFunc := SysTimeGetMs();
+ELSE
+    StatusStr := 'Motor Stopped';
+END_IF
+
+END_PROGRAM

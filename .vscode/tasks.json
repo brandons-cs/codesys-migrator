@@ -1,0 +1,98 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "codesys-migrator: Recover Project",
+            "type": "shell",
+            "command": "python",
+            "args": ["-m", "codesys_migrator", "recover", "${input:projectFile}", "--mode", "${input:recoveryMode}"],
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "codesys-migrator: Extract Project",
+            "type": "shell",
+            "command": "python",
+            "args": ["-m", "codesys_migrator", "extract", "${input:projectFile}", "--out", "extracted"],
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "codesys-migrator: Analyze Project",
+            "type": "shell",
+            "command": "python",
+            "args": ["-m", "codesys_migrator", "analyze", "${input:analyzeDir}", "--output", "analysis_report.json"],
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "codesys-migrator: Migrate to V3",
+            "type": "shell",
+            "command": "python",
+            "args": ["-m", "codesys_migrator", "migrate", "${input:analyzeDir}", "--out", "migrated"],
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "codesys-migrator: Target Raspberry Pi",
+            "type": "shell",
+            "command": "python",
+            "args": ["-m", "codesys_migrator", "target", "migrated", "--device", "raspberrypi", "--out", "deploy"],
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Tests",
+            "type": "shell",
+            "command": "python",
+            "args": ["-m", "pytest", "tests/", "-v", "--tb=short"],
+            "group": "test",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        }
+    ],
+    "inputs": [
+        {
+            "id": "projectFile",
+            "type": "promptString",
+            "description": "Path to CODESYS project file (.pro, .exp, .xml, .st)",
+            "default": "tests/fixtures/sample_plcopen.xml"
+        },
+        {
+            "id": "recoveryMode",
+            "type": "pickString",
+            "description": "Recovery mode",
+            "options": ["best-effort", "strict"],
+            "default": "best-effort"
+        },
+        {
+            "id": "analyzeDir",
+            "type": "promptString",
+            "description": "Path to extracted project directory or file",
+            "default": "extracted"
+        }
+    ]
+}
