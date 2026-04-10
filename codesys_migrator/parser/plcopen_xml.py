@@ -213,7 +213,14 @@ def _parse_pou(pou_elem: etree._Element, ns: str | None) -> POU:
 
 def parse_plcopen_xml(path: Path) -> Project:
     """Parse a PLCopen XML file into the internal Project model."""
-    tree = etree.parse(str(path))
+    # Secure parser: disable DTD, external entities, and network access (XXE prevention)
+    parser = etree.XMLParser(
+        resolve_entities=False,
+        no_network=True,
+        dtd_validation=False,
+        load_dtd=False,
+    )
+    tree = etree.parse(str(path), parser)
     root = tree.getroot()
     ns = _find_namespace(root)
 

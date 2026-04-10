@@ -29,8 +29,14 @@ Recover, analyze, and migrate CODESYS V2.x projects to V3.5+ — targeting Raspb
 cd codesys-migrator
 pip install -e .
 
-# With dev dependencies
+# With dev dependencies (pytest, mypy, ruff)
 pip install -e ".[dev]"
+
+# With MCP server support (for VS Code / Claude Desktop integration)
+pip install -e ".[mcp]"
+
+# Everything
+pip install -e ".[dev,mcp]"
 ```
 
 ## CLI Usage
@@ -106,13 +112,78 @@ codesys_migrator/
 ├── models/
 │   └── project.py           # Pydantic models (Project, POU, Variable, etc.)
 ├── mcp/
-│   └── server.py            # MCP scaffold (analyze_project, migrate_project)
+│   └── server.py            # MCP server (4 tools, stdio transport)
 └── utils/
     ├── logging.py            # Rich-based logging
     └── constants.py          # Library mappings, IEC standard FBs
 ```
 
-## VS Code Integration
+## VS Code MCP Integration
+
+The MCP server exposes 4 tools that any MCP-compatible client (VS Code Copilot, Claude Desktop, etc.) can call:
+
+| Tool | Description |
+|------|-------------|
+| `analyze_project` | Static analysis — unresolved symbols, deprecated FBs, compatibility issues |
+| `migrate_project` | V2→V3 migration — type mapping, library resolution, syntax transforms |
+| `recover_project` | Recovery — resolve libraries, generate stubs, extract usable logic |
+| `extract_project` | Extraction — parse project files into individual .st files |
+
+### Connect from VS Code (Copilot Chat)
+
+1. Install the package with MCP support:
+
+   ```bash
+   cd C:\projects\codesys-migrator
+   pip install -e ".[mcp]"
+   ```
+
+2. Add the server to your VS Code MCP settings. Open **Settings** (`Ctrl+,`), search for `mcp`, or edit `.vscode/settings.json`:
+
+   ```json
+   {
+     "mcp": {
+       "servers": {
+         "codesys-migrator": {
+           "type": "stdio",
+           "command": "python",
+           "args": ["-m", "codesys_migrator.mcp.server"]
+         }
+       }
+     }
+   }
+   ```
+
+3. Restart VS Code. In Copilot Chat (Agent mode), the `codesys-migrator` tools will be available. You can ask:
+   - *"Analyze the CODESYS project at C:\projects\PLC_Project\exported.exp"*
+   - *"Migrate the project in extracted/ to V3.5 for Raspberry Pi"*
+
+### Connect from Claude Desktop
+
+Add to `claude_desktop_config.json` (usually `%APPDATA%\Claude\config.json`):
+
+```json
+{
+  "mcpServers": {
+    "codesys-migrator": {
+      "command": "python",
+      "args": ["-m", "codesys_migrator.mcp.server"]
+    }
+  }
+}
+```
+
+### Test the MCP Server Manually
+
+```bash
+# Verify server loads and lists tools
+python -c "from codesys_migrator.mcp.server import mcp; print([t.name for t in mcp._tool_manager.list_tools()])"
+
+# Run the server (stdio — will wait for MCP client input)
+python -m codesys_migrator.mcp.server
+```
+
+## VS Code Tasks
 
 This project includes `.vscode/tasks.json` with pre-configured tasks:
 

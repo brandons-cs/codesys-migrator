@@ -46,6 +46,7 @@ mcp = [
 
 [project.scripts]
 codesys-migrator = "codesys_migrator.cli.main:app"
+codesys-migrator-mcp = "codesys_migrator.mcp.server:main"
 
 [project.urls]
 Homepage = "https://github.com/brandons-cs/codesys-migrator"
