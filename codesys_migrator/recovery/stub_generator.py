@@ -27,14 +27,14 @@ def _infer_interface_from_calls(fb_name: str, project: Project) -> list[Variable
     inputs: dict[str, str] = {}
     outputs: dict[str, str] = {}
 
+    call_pattern = re.compile(
+        rf"{re.escape(fb_name)}\s*\((.*?)\)",
+        re.DOTALL | re.IGNORECASE,
+    )
     for pou in project.pous:
         body = pou.body
 
         # Look for named parameter assignments: FB(param := value)
-        call_pattern = re.compile(
-            rf"{re.escape(fb_name)}\s*\((.*?)\)",
-            re.DOTALL | re.IGNORECASE,
-        )
         for match in call_pattern.finditer(body):
             params_str = match.group(1)
             for param_match in re.finditer(r"(\w+)\s*:=", params_str):

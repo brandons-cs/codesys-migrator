@@ -119,10 +119,11 @@ def _build_pou_xml(pou: POU, ns: str) -> etree._Element:
     # Interface
     interface_elem = etree.SubElement(pou_elem, f"{{{ns}}}interface")
 
-    # Return type for functions
-    if pou.pou_type == POUType.FUNCTION and pou.return_type:
+    # Return type for functions (default to BOOL if missing)
+    if pou.pou_type == POUType.FUNCTION:
+        ret_type = pou.return_type or "BOOL"
         ret_elem = etree.SubElement(interface_elem, f"{{{ns}}}returnType")
-        _type_to_xml(ret_elem, pou.return_type, ns)
+        _type_to_xml(ret_elem, ret_type, ns)
 
     # Group variables by class
     var_groups: dict[str, list[Variable]] = {}

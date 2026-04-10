@@ -53,21 +53,25 @@ def _check_string_lengths(project: Project) -> list[Finding]:
     return findings
 
 
+# Pre-compiled patterns for implicit conversion detection
+_CONVERSION_PATTERNS = [
+    (re.compile(r"\bINT\s*:=\s*\w+\s*\*\s*\w+", re.IGNORECASE), "INT overflow risk — multiplication result may exceed INT range"),
+    (re.compile(r"\bREAL\s*:=\s*\d+\s*/\s*\d+", re.IGNORECASE), "Integer division assigned to REAL — use REAL literals"),
+]
+
+
 def _check_implicit_conversions(project: Project) -> list[Finding]:
     """V3 is stricter about implicit type conversions."""
-    findings = []
+    from codesys_migrator.parser.st_parser import _strip_comments
 
-    # Patterns that suggest implicit conversion reliance
-    conversion_patterns = [
-        (r"\bINT\s*:=\s*\w+\s*\*\s*\w+", "INT overflow risk — multiplication result may exceed INT range"),
-        (r"\bREAL\s*:=\s*\d+\s*/\s*\d+", "Integer division assigned to REAL — use REAL literals"),
-    ]
+    findings = []
 
     for pou in project.pous:
         if not pou.body:
             continue
-        for pattern, message in conversion_patterns:
-            if re.search(pattern, pou.body, re.IGNORECASE):
+        cleaned = _strip_comments(pou.body)
+        for pattern, message in _CONVERSION_PATTERNS:
+            if pattern.search(cleaned):
                 findings.append(Finding(
                     severity=Severity.WARNING,
                     category="implicit_conversion",

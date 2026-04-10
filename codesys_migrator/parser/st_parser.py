@@ -268,11 +268,10 @@ def parse_st_file(path: Path) -> Project:
             block_body = var_match.group(2)
             variables.extend(_parse_variables_from_block(block_type, block_body))
 
-        # If there are VAR_GLOBAL blocks, put them in global_vars
-        for v in list(variables):
-            if v.var_class == VarClass.GLOBAL:
-                project.global_vars.append(v)
-                variables.remove(v)
+        # Separate global vars from local vars
+        global_vars = [v for v in variables if v.var_class == VarClass.GLOBAL]
+        variables = [v for v in variables if v.var_class != VarClass.GLOBAL]
+        project.global_vars.extend(global_vars)
 
         # Remaining content as body
         body = cleaned.strip()

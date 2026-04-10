@@ -28,23 +28,16 @@ from codesys_migrator.models.project import (
 )
 
 
+# Pre-compiled pattern for printable ASCII string extraction
+_PRINTABLE_RE = re.compile(rb'[\x20-\x7E]{4,}')
+
+
 def _scan_for_strings(data: bytes, min_length: int = 4) -> list[str]:
     """Extract printable ASCII strings from binary data."""
-    strings = []
-    current = []
-
-    for byte in data:
-        if 0x20 <= byte < 0x7F:
-            current.append(chr(byte))
-        else:
-            if len(current) >= min_length:
-                strings.append("".join(current))
-            current = []
-
-    if len(current) >= min_length:
-        strings.append("".join(current))
-
-    return strings
+    if min_length == 4:
+        return [m.group().decode('ascii') for m in _PRINTABLE_RE.finditer(data)]
+    pattern = re.compile(rb'[\x20-\x7E]{%d,}' % min_length)
+    return [m.group().decode('ascii') for m in pattern.finditer(data)]
 
 
 def _detect_version(strings: list[str]) -> str | None:

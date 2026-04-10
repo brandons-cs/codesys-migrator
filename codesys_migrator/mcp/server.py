@@ -40,7 +40,13 @@ def _load_project(project_path: str) -> "Project":
     if path.is_dir():
         meta_file = path / "project.json"
         if meta_file.exists():
-            return Project.model_validate_json(meta_file.read_text(encoding="utf-8"))
+            try:
+                return Project.model_validate_json(meta_file.read_text(encoding="utf-8"))
+            except Exception as exc:
+                raise ValueError(
+                    f"Failed to load project.json: {exc}. "
+                    f"File may be corrupted — try regenerating with 'extract'."
+                ) from exc
         # Parse all .st files
         project = Project(name=path.name)
         from codesys_migrator.parser.st_parser import parse_st_file

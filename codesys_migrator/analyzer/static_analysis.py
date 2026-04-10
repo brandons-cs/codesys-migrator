@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from codesys_migrator.models.project import (
     AnalysisReport,
     Finding,
@@ -133,17 +135,22 @@ def _check_direct_io(project: Project) -> list[Finding]:
     return findings
 
 
+# Pre-compiled patterns for unsafe code detection
+_POINTER_RE = re.compile(r"POINTER\s+TO", re.IGNORECASE)
+_ADR_RE = re.compile(r"\bADR\s*\(", re.IGNORECASE)
+_MEMMOVE_RE = re.compile(r"\b(MEMCPY|MEMSET|MEMMOVE)\s*\(", re.IGNORECASE)
+
+
 def _check_unsafe_patterns(project: Project) -> list[Finding]:
     """Detect unsafe coding patterns."""
     findings = []
-    import re
 
     for pou in project.pous:
         if not pou.body:
             continue
 
         # Pointer arithmetic
-        if re.search(r"POINTER\s+TO", pou.body, re.IGNORECASE):
+        if _POINTER_RE.search(pou.body):
             findings.append(Finding(
                 severity=Severity.WARNING,
                 category="unsafe_pattern",
@@ -153,7 +160,7 @@ def _check_unsafe_patterns(project: Project) -> list[Finding]:
             ))
 
         # ADR() function (address-of)
-        if re.search(r"\bADR\s*\(", pou.body, re.IGNORECASE):
+        if _ADR_RE.search(pou.body):
             findings.append(Finding(
                 severity=Severity.WARNING,
                 category="unsafe_pattern",
@@ -163,7 +170,7 @@ def _check_unsafe_patterns(project: Project) -> list[Finding]:
             ))
 
         # MEMCPY / MEMSET
-        if re.search(r"\b(MEMCPY|MEMSET|MEMMOVE)\s*\(", pou.body, re.IGNORECASE):
+        if _MEMMOVE_RE.search(pou.body):
             findings.append(Finding(
                 severity=Severity.WARNING,
                 category="unsafe_pattern",
