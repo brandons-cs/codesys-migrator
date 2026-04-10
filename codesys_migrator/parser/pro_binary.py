@@ -143,6 +143,15 @@ def parse_pro_binary(path: Path) -> Project:
     format documentation. It CANNOT extract full program logic — that
     requires exporting from the CODESYS V2 IDE (File → Export).
     """
+    # Guard against unreasonably large files (DoS prevention)
+    file_size = path.stat().st_size
+    max_size = 500 * 1024 * 1024  # 500 MB
+    if file_size > max_size:
+        raise ValueError(
+            f"File too large ({file_size / 1024 / 1024:.0f} MB). "
+            f"Maximum supported size is {max_size / 1024 / 1024:.0f} MB."
+        )
+
     data = path.read_bytes()
 
     project = Project(

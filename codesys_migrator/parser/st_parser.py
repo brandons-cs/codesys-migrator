@@ -42,6 +42,7 @@ _VAR_DECL_RE = re.compile(
 # Symbol extraction patterns (for analysis)
 _FB_CALL_RE = re.compile(r"(\w+)\s*\(", re.MULTILINE)
 _ASSIGNMENT_RE = re.compile(r"(\w+)\s*:=", re.MULTILINE)
+_DOTTED_IDENT_RE = re.compile(r"\b([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\b")
 _IDENTIFIER_RE = re.compile(r"\b([A-Za-z_]\w*)\b")
 
 _VAR_CLASS_MAP = {
@@ -117,16 +118,68 @@ def _parse_variables_from_block(block_type: str, block_body: str) -> list[Variab
     return variables
 
 
+# Named parameter patterns inside FB calls: FB(ParamName := value, ...)
+_FB_CALL_PARAMS_RE = re.compile(
+    r"(\w+)\s*\(\s*(.*?)\s*\)",
+    re.DOTALL,
+)
+_PARAM_NAME_RE = re.compile(r"(\w+)\s*:=")
+
+# Time/numeric literal prefixes: T#, TIME#, D#, DATE#, DT#, TOD#, INT#, etc.
+_LITERAL_PREFIX_RE = re.compile(
+    r"\b(T|TIME|D|DATE|DT|TOD|LTIME|INT|UINT|DINT|UDINT|REAL|LREAL|BOOL"
+    r"|BYTE|WORD|DWORD|LWORD|SINT|USINT|LINT|ULINT)#",
+    re.IGNORECASE,
+)
+
+
+def _extract_fb_call_param_names(body: str) -> set[str]:
+    """Extract named parameter names from inside function block calls.
+
+    In Motor1(Enable := TRUE, SpeedRef := 1500.0), extracts {Enable, SpeedRef}.
+    These are FB interface members, not standalone symbols.
+    """
+    params = set()
+    for m in _FB_CALL_PARAMS_RE.finditer(body):
+        args_str = m.group(2)
+        for pm in _PARAM_NAME_RE.finditer(args_str):
+            params.add(pm.group(1))
+    return params
+
+
 def extract_referenced_symbols(st_body: str) -> set[str]:
-    """Extract all identifiers referenced in an ST body (for analysis)."""
+    """Extract all identifiers referenced in an ST body (for analysis).
+
+    Handles:
+    - Dotted member access (Timer1.Q → only Timer1 is a symbol)
+    - Named params in FB calls (FB(IN := x) → IN is not an independent symbol)
+    - Literal prefixes (T#3s → T is not a symbol)
+    """
     cleaned = _strip_comments(st_body)
     cleaned = _STRING_LITERAL.sub("", cleaned)
 
+    # Collect named parameter names from FB calls — these are not standalone symbols
+    fb_param_names = _extract_fb_call_param_names(cleaned)
+
+    # Collect literal prefix identifiers — these are not symbols
+    literal_prefixes = set()
+    for m in _LITERAL_PREFIX_RE.finditer(cleaned):
+        literal_prefixes.add(m.group(1))
+
     symbols = set()
-    for match in _IDENTIFIER_RE.finditer(cleaned):
-        ident = match.group(1)
-        if ident.upper() not in _ST_KEYWORDS and not ident[0].isdigit():
-            symbols.add(ident)
+    for match in _DOTTED_IDENT_RE.finditer(cleaned):
+        full = match.group(1)
+        root = full.split(".")[0]
+        if root.upper() not in _ST_KEYWORDS and not root[0].isdigit():
+            # Skip literal prefixes (T from T#3s)
+            if root in literal_prefixes:
+                continue
+            symbols.add(root)
+
+    # Remove FB call parameter names that only appear as named params
+    # (e.g., 'IN', 'PT', 'Enable', 'SpeedRef' when used as FB(IN := x))
+    symbols -= fb_param_names
+
     return symbols
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from codesys_migrator.models.project import (
     AnalysisReport,
     Finding,
+    LibraryStatus,
     Project,
     Severity,
 )
@@ -27,6 +28,11 @@ def _check_unresolved_symbols(project: Project) -> list[Finding]:
     declared.update(name.upper() for name in IEC_STANDARD_FBS)
     declared.update(name.upper() for name in IEC_STANDARD_FUNCTIONS)
     declared.update(V2_TO_V3_TYPE_MAP.keys())
+
+    # Add enum values as declared symbols
+    for dt in project.data_types:
+        for val in dt.enum_values:
+            declared.add(val.upper())
 
     for pou in project.pous:
         if not pou.body:
@@ -171,6 +177,13 @@ def _check_unsafe_patterns(project: Project) -> list[Finding]:
 
 def analyze_project(project: Project) -> AnalysisReport:
     """Run full static analysis on a project."""
+    # Auto-resolve libraries if they haven't been resolved yet
+    if project.libraries and all(
+        lib.status == LibraryStatus.UNKNOWN for lib in project.libraries
+    ):
+        from codesys_migrator.recovery.library_resolver import resolve_libraries
+        project.libraries = resolve_libraries(project)
+
     findings: list[Finding] = []
 
     findings.extend(_check_unresolved_symbols(project))

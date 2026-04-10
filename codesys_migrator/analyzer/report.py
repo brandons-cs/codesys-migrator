@@ -56,12 +56,12 @@ def print_report(report: AnalysisReport, console: Console | None = None) -> None
         )
 
         # Findings table
-        findings_table = Table(show_header=True, header_style="bold")
-        findings_table.add_column("Sev", width=5)
-        findings_table.add_column("Category", width=20)
-        findings_table.add_column("Location", width=15)
-        findings_table.add_column("Message")
-        findings_table.add_column("Suggestion", width=40)
+        findings_table = Table(show_header=True, header_style="bold", expand=True)
+        findings_table.add_column("Sev", width=4, no_wrap=True)
+        findings_table.add_column("Category", width=18)
+        findings_table.add_column("Location", width=12)
+        findings_table.add_column("Message", ratio=2)
+        findings_table.add_column("Suggestion", ratio=3)
 
         for finding in report.findings:
             sev_color = {

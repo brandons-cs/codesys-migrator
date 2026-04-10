@@ -63,6 +63,13 @@ def test_extract_referenced_symbols():
     assert "StartButton" in symbols
     assert "Counter" in symbols
     assert "Timer1" in symbols
+    # Member access — only root is a symbol, not member names
+    assert "Speed" not in symbols
+    # Named parameters (param := value) are not standalone symbols
+    assert "IN" not in symbols
+    assert "PT" not in symbols
+    # Time literal prefix is not a symbol
+    assert "T" not in symbols
     # Keywords should NOT be in symbols
     assert "IF" not in symbols
     assert "THEN" not in symbols

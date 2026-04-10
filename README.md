@@ -1,144 +1,110 @@
 # codesys-migrator
 
-Recover, analyze, and migrate CODESYS V2.x projects to V3.5+ — targeting Raspberry Pi deployment.
+A command-line tool that helps you move old CODESYS V2.x PLC programs to the modern CODESYS V3.5+ platform, with optional Raspberry Pi targeting.
 
-## Overview
+## What Does This Do?
 
-`codesys-migrator` is a Python CLI tool for migrating legacy CODESYS PLC projects. It handles:
+If you have a PLC project built in the older CODESYS V2.x IDE and need to upgrade it to V3.5+, this tool automates the tedious parts:
 
-- **Recovery** — Detect missing libraries, generate stubs, extract usable logic from broken projects
-- **Extraction** — Parse V2 exports (`.exp`), Structured Text (`.st`), PLCopen XML, and extract metadata from binary `.pro` files
-- **Analysis** — Static analysis for unresolved symbols, deprecated patterns, V2→V3 compatibility issues
-- **Migration** — Transform V2 code to V3.5+-compatible structure with type mapping and library updates
-- **Targeting** — Adapt migrated projects for CODESYS Control for Raspberry Pi
+1. **Reads** your old project files (`.exp` exports, `.st` source, `.xml`, or binary `.pro`)
+2. **Analyzes** the code for issues — deprecated function blocks, missing libraries, V2→V3 breaking changes
+3. **Transforms** the code — fixes data types, maps old libraries to new ones, generates placeholder stubs for anything it can't map
+4. **Outputs** clean V3.5-compatible Structured Text files and PLCopen XML ready to import into the CODESYS V3 IDE
+
+It does **not** replace the CODESYS IDE — you still import the output into CODESYS V3 for final compilation and deployment.
+
+## Quick Start
+
+### Prerequisites
+
+- **Python 3.11+** installed ([python.org](https://www.python.org/downloads/))
+- Your CODESYS V2 project exported as a `.exp` file (see [How to Export](#how-to-export-from-codesys-v2) below)
+
+### Install
+
+```bash
+git clone <this-repo>
+cd codesys-migrator
+pip install -e .
+```
+
+### Run the Full Pipeline
+
+```bash
+# Step 1: Recover — resolve libraries, generate stubs for missing ones
+codesys-migrator recover MyProject.exp --out recovered/
+
+# Step 2: Analyze — see what issues exist before migrating
+codesys-migrator analyze recovered/ --output report.json
+
+# Step 3: Migrate — transform V2 code to V3.5+ format
+codesys-migrator migrate recovered/ --out migrated/
+
+# Step 4 (optional): Adapt for Raspberry Pi
+codesys-migrator target migrated/ --device raspberrypi --out deploy/
+
+# Step 5: Open CODESYS V3.5+ IDE → File → Import → select deploy/MyProject.xml
+```
+
+That's it. Each step produces a folder of files you can inspect and edit before moving on.
 
 ## Supported Input Formats
 
-| Format | Extension | Support Level |
-|--------|-----------|---------------|
-| CODESYS V2 Export | `.exp` | Full parsing — primary V2 input |
-| Structured Text | `.st` | Full parsing |
-| PLCopen XML | `.xml` | Full parsing (TC6 standard) |
-| CODESYS V2 Binary | `.pro` | Metadata only (version, libraries, symbols) |
+| Format | Extension | What You Get |
+|--------|-----------|--------------|
+| CODESYS V2 Export | `.exp` | **Full parsing** — this is the primary input format |
+| Structured Text | `.st` | **Full parsing** — standalone ST source files |
+| PLCopen XML | `.xml` | **Full parsing** — TC6-standard XML projects |
+| CODESYS V2 Binary | `.pro` | **Metadata only** — library names, POU names, version info |
 
-> **Note:** `.pro` files are proprietary binary. Full logic extraction requires exporting from CODESYS V2 IDE first (File → Export → Select All POUs → Save as `.exp`).
+> `.pro` files are proprietary binary. You **cannot** extract program logic from them without the CODESYS V2 IDE. Export to `.exp` first (instructions below).
 
-## Installation
+## Commands Reference
 
-```bash
-cd codesys-migrator
-pip install -e .
+| Command | Purpose | Example |
+|---------|---------|---------|
+| `recover` | Fix a broken project: resolve libraries, generate stubs | `codesys-migrator recover input.exp --out recovered/` |
+| `extract` | Extract POUs into individual `.st` files | `codesys-migrator extract input.xml --out extracted/` |
+| `analyze` | Run static analysis and produce a report | `codesys-migrator analyze recovered/ --output report.json` |
+| `migrate` | Transform V2 code to V3.5+ format | `codesys-migrator migrate recovered/ --out migrated/` |
+| `target` | Adapt for a specific device (Raspberry Pi) | `codesys-migrator target migrated/ --device raspberrypi --out deploy/` |
 
-# With dev dependencies (pytest, mypy, ruff)
-pip install -e ".[dev]"
+Run `codesys-migrator --help` or `codesys-migrator <command> --help` for full options.
 
-# With MCP server support (for VS Code / Claude Desktop integration)
-pip install -e ".[mcp]"
+## How to Export from CODESYS V2
 
-# Everything
-pip install -e ".[dev,mcp]"
-```
+If you only have a `.pro` file, you need to export it first:
 
-## CLI Usage
+1. Open the project in the **CODESYS V2.x IDE** (the old one, not V3)
+2. Go to **File → Export...**
+3. **Select All** POUs, data types, and global variables
+4. Save as a `.exp` file
+5. Now you can run: `codesys-migrator recover MyProject.exp --out recovered/`
 
-```bash
-# Show help
-codesys-migrator --help
+## What Gets Migrated
 
-# Recover a broken project
-codesys-migrator recover input.pro
-codesys-migrator recover input.exp --mode best-effort --out recovered/
-
-# Extract logic to Structured Text files
-codesys-migrator extract input.xml --out extracted/
-codesys-migrator extract input.exp --out extracted/ --format xml
-
-# Analyze for migration issues
-codesys-migrator analyze extracted/
-codesys-migrator analyze extracted/ --output report.json
-
-# Migrate to V3.5+
-codesys-migrator migrate extracted/ --out migrated/
-
-# Adapt for Raspberry Pi
-codesys-migrator target migrated/ --device raspberrypi --out deploy/
-```
-
-### Full Pipeline Example
-
-```bash
-# 1. Export from CODESYS V2 IDE (manual step)
-#    File → Export → Select All → Save as project.exp
-
-# 2. Recover and extract
-codesys-migrator recover project.exp --out recovered/
-
-# 3. Analyze
-codesys-migrator analyze recovered/ --output report.json
-
-# 4. Migrate
-codesys-migrator migrate recovered/ --out migrated/
-
-# 5. Target Raspberry Pi
-codesys-migrator target migrated/ --device raspberrypi --out deploy/
-
-# 6. Import deploy/<project>.xml into CODESYS V3.5+ IDE
-```
-
-## Architecture
-
-```
-codesys_migrator/
-├── cli/main.py              # Typer CLI (5 commands)
-├── parser/
-│   ├── plcopen_xml.py       # PLCopen XML parser (lxml)
-│   ├── exp_parser.py        # V2 .exp text export parser
-│   ├── st_parser.py         # ST tokenizer + symbol extraction
-│   └── pro_binary.py        # .pro binary metadata extractor
-├── recovery/
-│   ├── library_resolver.py  # Missing lib detection + V2→V3 mapping
-│   ├── stub_generator.py    # Generate stub FBs for missing libs
-│   └── strategies.py        # Recovery pipeline orchestrator
-├── analyzer/
-│   ├── static_analysis.py   # Unresolved symbols, deprecated patterns
-│   ├── compatibility.py     # V2→V3 breaking changes detection
-│   └── report.py            # JSON + Rich CLI reports
-├── transformer/
-│   ├── v2_to_v3.py          # Core migration transforms
-│   ├── pou_builder.py       # POU reconstruction + PLCopen XML output
-│   └── type_mapper.py       # V2→V3 data type mapping
-├── targets/
-│   └── raspberry_pi.py      # RPi-specific output adapter
-├── models/
-│   └── project.py           # Pydantic models (Project, POU, Variable, etc.)
-├── mcp/
-│   └── server.py            # MCP server (4 tools, stdio transport)
-└── utils/
-    ├── logging.py            # Rich-based logging
-    └── constants.py          # Library mappings, IEC standard FBs
-```
-
-## VS Code MCP Integration
-
-The MCP server exposes 4 tools that any MCP-compatible client (VS Code Copilot, Claude Desktop, etc.) can call:
-
-| Tool | Description |
+| Area | What Happens |
 |------|-------------|
-| `analyze_project` | Static analysis — unresolved symbols, deprecated FBs, compatibility issues |
-| `migrate_project` | V2→V3 migration — type mapping, library resolution, syntax transforms |
-| `recover_project` | Recovery — resolve libraries, generate stubs, extract usable logic |
-| `extract_project` | Extraction — parse project files into individual .st files |
+| **Data types** | `STRING` → `STRING(80)` (preserves V2 default length), pointer/array types mapped |
+| **Libraries** | Standard.lib → Standard, Util.lib → Util, SysLibTime.lib → SysTime, etc. |
+| **Missing libraries** | Stub function blocks generated with placeholder logic + clear warnings |
+| **Deprecated FBs** | `SysTimeGetMs` → `SysTimeRtcGet`, other V2-era FBs replaced |
+| **Task config** | MainTask added if missing, with 20ms default cycle |
+| **Raspberry Pi** | I/O addresses cleared (RPi uses different mapping), GPIO helper FB added, minimum 4ms task interval |
 
-### Connect from VS Code (Copilot Chat)
+## AI Integration (MCP Server)
 
-1. Install the package with MCP support:
+You can connect this tool to **VS Code Copilot Chat** or **Claude Desktop** so an AI assistant can analyze and migrate projects for you through conversation.
+
+### VS Code Setup
+
+1. Install with MCP support:
 
    ```bash
-   cd C:\projects\codesys-migrator
    pip install -e ".[mcp]"
    ```
 
-2. Add the server to your VS Code MCP settings. Open **Settings** (`Ctrl+,`), search for `mcp`, or edit `.vscode/settings.json`:
+2. Add to `.vscode/settings.json` in any workspace:
 
    ```json
    {
@@ -154,13 +120,22 @@ The MCP server exposes 4 tools that any MCP-compatible client (VS Code Copilot, 
    }
    ```
 
-3. Restart VS Code. In Copilot Chat (Agent mode), the `codesys-migrator` tools will be available. You can ask:
-   - *"Analyze the CODESYS project at C:\projects\PLC_Project\exported.exp"*
-   - *"Migrate the project in extracted/ to V3.5 for Raspberry Pi"*
+3. Restart VS Code. In **Copilot Chat** (Agent mode), you can now say things like:
+   - *"Analyze the CODESYS project at C:\projects\MyPLC\exported.exp"*
+   - *"Migrate the project in recovered/ to V3.5 for Raspberry Pi"*
 
-### Connect from Claude Desktop
+The MCP server exposes 4 tools:
 
-Add to `claude_desktop_config.json` (usually `%APPDATA%\Claude\config.json`):
+| Tool | What It Does |
+|------|-------------|
+| `analyze_project` | Static analysis — finds issues, produces JSON report |
+| `migrate_project` | Full V2→V3 migration with file output |
+| `recover_project` | Library resolution + stub generation |
+| `extract_project` | Parse a project file into individual .st files |
+
+### Claude Desktop Setup
+
+Add to your Claude config file (`%APPDATA%\Claude\claude_desktop_config.json` on Windows):
 
 ```json
 {
@@ -173,50 +148,46 @@ Add to `claude_desktop_config.json` (usually `%APPDATA%\Claude\config.json`):
 }
 ```
 
-### Test the MCP Server Manually
+### Verify the MCP Server Works
 
 ```bash
-# Verify server loads and lists tools
 python -c "from codesys_migrator.mcp.server import mcp; print([t.name for t in mcp._tool_manager.list_tools()])"
-
-# Run the server (stdio — will wait for MCP client input)
-python -m codesys_migrator.mcp.server
+# Should print: ['analyze_project', 'migrate_project', 'recover_project', 'extract_project']
 ```
 
-## VS Code Tasks
+## Library Mapping Database
 
-This project includes `.vscode/tasks.json` with pre-configured tasks:
+Built-in mappings for common CODESYS V2 libraries:
 
-1. **Ctrl+Shift+B** → Select a codesys-migrator task
-2. Available tasks: Recover, Extract, Analyze, Migrate, Target RPi, Run Tests
-
-You can also run directly:
-```bash
-python -m codesys_migrator --help
-```
-
-## Library Mapping Knowledge Base
-
-The tool includes a built-in mapping of common CODESYS V2 libraries to V3 equivalents:
-
-| V2 Library | V3 Equivalent | Status |
-|-----------|---------------|--------|
-| Standard.lib | Standard | Mapped |
-| Util.lib | Util | Mapped |
-| SysLibTime.lib | SysTime | Mapped |
-| SysLibCallback.lib | *(deprecated)* | Stub generated |
-| oscat_basic_333.lib | OSCAT Basic | Mapped |
+| V2 Library | V3 Equivalent | What Happens |
+|-----------|---------------|--------------|
+| Standard.lib | Standard | Automatically mapped |
+| Util.lib | Util | Automatically mapped |
+| SysLibTime.lib | SysTime | Automatically mapped |
+| SysLibCallback.lib | *(removed in V3)* | Stub generated |
+| oscat_basic_333.lib | OSCAT Basic | Automatically mapped |
 | Building_common.lib | *(vendor-specific)* | Stub generated |
 
-## CODESYS V2 Export Guide
+Unknown vendor libraries get stub function blocks with clear `(* WARNING *)` comments so you know what to replace.
 
-If you have a `.pro` binary project file, you need to export it first:
+## Project Structure
 
-1. Open the project in CODESYS V2.x IDE
-2. Go to **File → Export...**
-3. Select **all POUs, data types, and global variables**
-4. Save as `.exp` file
-5. Run `codesys-migrator extract <file>.exp --out extracted/`
+```
+codesys_migrator/
+├── cli/main.py              # CLI commands (Typer)
+├── parser/                  # Input file parsers
+│   ├── plcopen_xml.py       # PLCopen XML (.xml)
+│   ├── exp_parser.py        # CODESYS V2 export (.exp)
+│   ├── st_parser.py         # Structured Text (.st)
+│   └── pro_binary.py        # Binary metadata (.pro)
+├── recovery/                # Library resolution + stub generation
+├── analyzer/                # Static analysis + compatibility checks
+├── transformer/             # V2→V3 transformation + PLCopen XML output
+├── targets/                 # Device-specific adapters (Raspberry Pi)
+├── models/project.py        # Internal data model (Pydantic)
+├── mcp/server.py            # MCP server for AI integration
+└── utils/constants.py       # Library mappings, IEC standard definitions
+```
 
 ## Running Tests
 
@@ -225,13 +196,15 @@ pip install -e ".[dev]"
 pytest tests/ -v
 ```
 
+48 tests covering all parsers, the analyzer, recovery engine, and migration transformer.
+
 ## Limitations
 
-- **Binary .pro files**: Cannot extract full program logic — only metadata (version, library names, symbol names). Requires prior export from CODESYS V2 IDE.
-- **Graphical languages**: FBD, LD, SFC are detected but not fully parsed. Only ST (Structured Text) bodies are extracted and migrated.
-- **Proprietary libraries**: Vendor-specific libraries without V3 equivalents get stub function blocks. These stubs have no real functionality and must be replaced.
-- **No CODESYS IDE integration**: This tool works with exported files only. It does not interface with the CODESYS IDE directly.
-- **PLCopen XML variations**: Different CODESYS versions produce slightly different XML schemas. The parser handles common namespace variations but may not cover all vendor-specific extensions.
+- **Binary `.pro` files** — metadata only (library names, POU names, version). You must export to `.exp` from the CODESYS V2 IDE for full logic extraction.
+- **Graphical languages** — FBD, LD, SFC are detected but only Structured Text (ST) bodies are fully parsed and migrated.
+- **Vendor libraries** — Libraries without known V3 equivalents get stub FBs with no real functionality. You must replace them with the actual V3 implementation.
+- **Not a compiler** — This tool transforms source code. You still need the CODESYS V3 IDE to compile, simulate, and deploy.
+- **PLCopen XML variations** — Handles common TC6 namespace versions. Some vendor-specific extensions may not parse correctly.
 
 ## License
 
